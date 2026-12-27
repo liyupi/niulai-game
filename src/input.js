@@ -7,11 +7,13 @@ export class Input {
   constructor() {
     this.held = { p1: emptyInput(), p2: emptyInput() };
     this.just = { p1: emptyInput(), p2: emptyInput() };
+    this.heldCodes = new Set();  // 同一动作绑定多个键时，全部松开才算释放
     this.enabled = { p1: true, p2: true };
     window.addEventListener('keydown', (e) => this._key(e, true));
     window.addEventListener('keyup', (e) => this._key(e, false));
     // 失焦时按住的键会收不到 keyup，全部释放避免「按键卡死」
     window.addEventListener('blur', () => {
+      this.heldCodes.clear();
       this.held = { p1: emptyInput(), p2: emptyInput() };
       this.just = { p1: emptyInput(), p2: emptyInput() };
     });
@@ -22,13 +24,15 @@ export class Input {
   }
 
   _key(e, down) {
+    if (!down && !this.heldCodes.delete(e.code)) return;
     for (const pid of ['p1', 'p2']) {
       const map = CONTROLS[pid];
       for (const [action, codes] of Object.entries(map)) {
         const list = Array.isArray(codes) ? codes : [codes];
         if (list.includes(e.code)) {
+          if (down) this.heldCodes.add(e.code);
           if (down && !this.held[pid][action]) this.just[pid][action] = true;
-          this.held[pid][action] = down;
+          this.held[pid][action] = list.some(code => this.heldCodes.has(code));
         }
       }
     }
